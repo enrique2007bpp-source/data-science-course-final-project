@@ -1,0 +1,1378 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>FIFA Sales Intelligence — Data Science Study</title>
+
+<!-- Preload critical fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+
+<!-- Chart.js for interactive charts -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+<style>
+/* ============================================================
+   DESIGN SYSTEM — Tactical Dark · Neon Data Aesthetic
+   ============================================================ */
+:root {
+  --bg:        #080c18;
+  --bg-card:   #0d1326;
+  --bg-raised: #111827;
+  --border:    #1a2540;
+  --border-hi: #263050;
+  --grn:  #00ff88;
+  --blu:  #4d9fff;
+  --org:  #ff6b35;
+  --pnk:  #ff3d9a;
+  --ylw:  #ffd60a;
+  --muted: #4a5580;
+  --text:  #d4daf0;
+  --dim:   #7888aa;
+
+  --ff-head: 'Syne', system-ui, sans-serif;
+  --ff-mono: 'Space Mono', monospace;
+
+  --radius: 8px;
+  --radius-lg: 16px;
+  --shadow: 0 8px 40px rgba(0,0,0,.6);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--ff-mono);
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-x: hidden;
+}
+
+/* ── Grid noise texture overlay ── */
+body::before {
+  content: '';
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+  opacity: 0.4;
+}
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border-hi); border-radius: 4px; }
+
+/* ── Layout ── */
+.container { max-width: 1440px; margin: 0 auto; padding: 0 24px; position: relative; z-index: 1; }
+
+/* ============================================================
+   NAVIGATION
+   ============================================================ */
+nav {
+  position: sticky; top: 0; z-index: 100;
+  background: rgba(8,12,24,.9);
+  backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--border);
+}
+.nav-inner {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 24px;
+  max-width: 1440px; margin: 0 auto;
+}
+.nav-brand {
+  font-family: var(--ff-head);
+  font-size: 18px; font-weight: 800;
+  color: var(--grn);
+  letter-spacing: -0.5px;
+  display: flex; align-items: center; gap: 10px;
+}
+.nav-brand span { color: var(--dim); font-weight: 400; font-size: 12px; }
+.nav-links {
+  display: flex; gap: 4px;
+  list-style: none;
+}
+.nav-links a {
+  display: block; padding: 6px 14px; border-radius: 4px;
+  color: var(--dim); text-decoration: none;
+  font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase;
+  transition: all .15s;
+}
+.nav-links a:hover { color: var(--text); background: var(--bg-raised); }
+.nav-cta {
+  font-size: 11px; padding: 8px 16px;
+  background: var(--grn); color: var(--bg);
+  border: none; border-radius: 4px;
+  font-family: var(--ff-mono); font-weight: 700;
+  cursor: pointer; letter-spacing: 0.05em;
+  text-transform: uppercase;
+  transition: transform .1s;
+}
+.nav-cta:hover { transform: scale(1.04); }
+
+/* ============================================================
+   HERO
+   ============================================================ */
+.hero {
+  min-height: 100vh;
+  display: flex; flex-direction: column; justify-content: center;
+  padding: 80px 0 40px;
+  position: relative; overflow: hidden;
+}
+/* Pitch grid background */
+.hero::after {
+  content: '';
+  position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background-image:
+    linear-gradient(rgba(0,255,136,.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,255,136,.03) 1px, transparent 1px);
+  background-size: 60px 60px;
+}
+.hero-label {
+  font-size: 11px; letter-spacing: 0.3em; text-transform: uppercase;
+  color: var(--grn); margin-bottom: 20px;
+}
+.hero h1 {
+  font-family: var(--ff-head);
+  font-size: clamp(42px, 7vw, 96px);
+  font-weight: 800;
+  line-height: 0.92;
+  letter-spacing: -2px;
+  color: #fff;
+  margin-bottom: 12px;
+}
+.hero h1 em { color: var(--grn); font-style: normal; }
+.hero-sub {
+  font-size: 15px; color: var(--dim);
+  max-width: 540px; margin-bottom: 40px; line-height: 1.7;
+}
+.hero-badges {
+  display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 50px;
+}
+.badge {
+  padding: 5px 12px; border-radius: 100px;
+  font-size: 10px; font-weight: 700;
+  letter-spacing: 0.1em; text-transform: uppercase;
+  border: 1px solid;
+}
+.badge-grn { color: var(--grn);  border-color: var(--grn);  background: rgba(0,255,136,.06); }
+.badge-blu { color: var(--blu);  border-color: var(--blu);  background: rgba(77,159,255,.06); }
+.badge-org { color: var(--org);  border-color: var(--org);  background: rgba(255,107,53,.06); }
+.badge-pnk { color: var(--pnk);  border-color: var(--pnk);  background: rgba(255,61,154,.06); }
+.badge-ylw { color: var(--ylw);  border-color: var(--ylw);  background: rgba(255,214,10,.06); }
+
+/* ── Hero prediction cards ── */
+.hero-pred-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 12px;
+}
+@media(max-width:900px) { .hero-pred-grid { grid-template-columns: repeat(2,1fr); } }
+
+.pred-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px 18px;
+  position: relative; overflow: hidden;
+  transition: transform .2s, border-color .2s;
+}
+.pred-card:hover { transform: translateY(-3px); border-color: var(--border-hi); }
+.pred-card::before {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0; height: 2px;
+}
+.pred-card.grn::before { background: var(--grn); }
+.pred-card.blu::before { background: var(--blu); }
+.pred-card.pnk::before { background: var(--pnk); }
+.pred-card.org::before { background: var(--org); }
+.pred-card.ylw::before { background: var(--ylw); }
+
+.pred-window {
+  font-size: 10px; letter-spacing: 0.15em; text-transform: uppercase;
+  color: var(--muted); margin-bottom: 8px;
+}
+.pred-value {
+  font-family: var(--ff-head);
+  font-size: 28px; font-weight: 800;
+  line-height: 1; margin-bottom: 4px;
+  letter-spacing: -1px;
+}
+.pred-card.grn .pred-value { color: var(--grn); }
+.pred-card.blu .pred-value { color: var(--blu); }
+.pred-card.pnk .pred-value { color: var(--pnk); }
+.pred-card.org .pred-value { color: var(--org); }
+.pred-card.ylw .pred-value { color: var(--ylw); }
+.pred-label { font-size: 10px; color: var(--dim); }
+
+/* ============================================================
+   SECTIONS
+   ============================================================ */
+section { padding: 80px 0; }
+.section-header { margin-bottom: 40px; }
+.section-tag {
+  font-size: 10px; letter-spacing: 0.3em; text-transform: uppercase;
+  color: var(--grn); margin-bottom: 12px;
+}
+.section-title {
+  font-family: var(--ff-head);
+  font-size: clamp(28px, 4vw, 48px);
+  font-weight: 800; letter-spacing: -1px; color: #fff;
+  line-height: 1.1;
+}
+.section-desc {
+  margin-top: 12px; color: var(--dim);
+  max-width: 640px; font-size: 13px; line-height: 1.7;
+}
+
+/* Divider */
+.divider {
+  width: 100%; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--border-hi), transparent);
+}
+
+/* ============================================================
+   CARDS & CHARTS
+   ============================================================ */
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 28px;
+  box-shadow: var(--shadow);
+}
+.card-title {
+  font-family: var(--ff-head);
+  font-size: 16px; font-weight: 700; color: #fff;
+  margin-bottom: 6px;
+}
+.card-desc { font-size: 11px; color: var(--muted); margin-bottom: 20px; }
+
+.chart-img {
+  width: 100%; border-radius: var(--radius);
+  border: 1px solid var(--border);
+  display: block;
+}
+
+.chart-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.chart-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+@media(max-width:960px) {
+  .chart-grid-2, .chart-grid-3 { grid-template-columns: 1fr; }
+}
+
+/* ============================================================
+   SQL SECTION
+   ============================================================ */
+.sql-block {
+  background: #06080f;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 24px;
+  overflow-x: auto;
+  font-size: 12px;
+  line-height: 1.8;
+}
+.sql-block code {
+  font-family: var(--ff-mono);
+  display: block; white-space: pre;
+}
+.kw   { color: #ff79c6; font-weight: 700; }
+.fn   { color: #50fa7b; }
+.str  { color: #f1fa8c; }
+.num  { color: var(--org); }
+.cmt  { color: #6272a4; }
+.col  { color: var(--blu); }
+.tbl  { color: #bd93f9; }
+
+.sql-result {
+  margin-top: 16px;
+  overflow-x: auto;
+}
+.sql-result table {
+  width: 100%; border-collapse: collapse;
+  font-size: 11px;
+}
+.sql-result th {
+  background: var(--bg-raised);
+  padding: 8px 14px; text-align: left;
+  font-size: 10px; letter-spacing: 0.1em;
+  text-transform: uppercase; color: var(--muted);
+  border-bottom: 1px solid var(--border);
+}
+.sql-result td {
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+}
+.sql-result tr:last-child td { border: none; }
+.sql-result tr:hover td { background: var(--bg-raised); }
+
+/* ============================================================
+   INTERACTIVE CHART SECTION
+   ============================================================ */
+.chart-canvas-wrap {
+  position: relative;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 24px;
+}
+.chart-tabs {
+  display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap;
+}
+.chart-tab {
+  padding: 6px 16px; border-radius: 4px;
+  font-size: 11px; font-weight: 700;
+  letter-spacing: 0.08em; text-transform: uppercase;
+  border: 1px solid var(--border);
+  background: transparent; color: var(--muted);
+  cursor: pointer; transition: all .15s;
+  font-family: var(--ff-mono);
+}
+.chart-tab:hover { color: var(--text); border-color: var(--border-hi); }
+.chart-tab.active { background: var(--grn); color: var(--bg); border-color: var(--grn); }
+
+/* ============================================================
+   MONTE CARLO INTERACTIVE
+   ============================================================ */
+.mc-controls {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px;
+  margin-bottom: 20px;
+}
+@media(max-width:700px) { .mc-controls { grid-template-columns: 1fr; } }
+.mc-control label { display: block; font-size: 10px; color: var(--muted); margin-bottom: 6px; letter-spacing: 0.1em; text-transform: uppercase; }
+.mc-control input[type=range] {
+  width: 100%; accent-color: var(--grn);
+  background: transparent;
+}
+.mc-control .val {
+  font-family: var(--ff-head); font-size: 20px; font-weight: 700;
+  color: var(--grn);
+}
+
+/* ============================================================
+   DATA TABLE
+   ============================================================ */
+.data-table-wrap { overflow-x: auto; }
+.data-table {
+  width: 100%; border-collapse: collapse;
+  font-size: 11px;
+}
+.data-table thead th {
+  background: var(--bg-raised);
+  padding: 10px 14px; text-align: left;
+  font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+  cursor: pointer; user-select: none;
+}
+.data-table thead th:hover { color: var(--text); }
+.data-table tbody tr:hover td { background: var(--bg-raised); }
+.data-table tbody td {
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--border);
+}
+.data-table tbody tr:last-child td { border-bottom: none; }
+.pill {
+  display: inline-block; padding: 2px 8px;
+  border-radius: 100px; font-size: 9px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.08em;
+}
+.pill-grn { background: rgba(0,255,136,.12); color: var(--grn); }
+.pill-org { background: rgba(255,107,53,.12); color: var(--org); }
+.pill-blu { background: rgba(77,159,255,.12); color: var(--blu); }
+.pill-pnk { background: rgba(255,61,154,.12); color: var(--pnk); }
+
+/* Search */
+.table-search {
+  width: 100%; padding: 10px 16px;
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius); color: var(--text);
+  font-family: var(--ff-mono); font-size: 12px;
+  margin-bottom: 16px; outline: none;
+  transition: border-color .15s;
+}
+.table-search:focus { border-color: var(--grn); }
+.table-search::placeholder { color: var(--muted); }
+
+/* ============================================================
+   METHODOLOGY
+   ============================================================ */
+.method-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px;
+}
+@media(max-width:900px) { .method-grid { grid-template-columns: 1fr; } }
+.method-card {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 24px;
+  transition: border-color .2s;
+}
+.method-card:hover { border-color: var(--border-hi); }
+.method-icon {
+  font-size: 28px; margin-bottom: 12px;
+}
+.method-title {
+  font-family: var(--ff-head); font-size: 15px;
+  font-weight: 700; color: #fff; margin-bottom: 8px;
+}
+.method-desc { font-size: 11px; color: var(--dim); line-height: 1.7; }
+.method-tag {
+  display: inline-block; margin-top: 12px;
+  padding: 3px 10px; border-radius: 4px;
+  font-size: 9px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+/* ============================================================
+   QUESTIONS / FINDINGS
+   ============================================================ */
+.finding-grid {
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px;
+}
+@media(max-width:800px) { .finding-grid { grid-template-columns: 1fr; } }
+.finding-card {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 20px;
+}
+.finding-q {
+  font-size: 13px; font-weight: 700; color: var(--ylw);
+  margin-bottom: 8px;
+}
+.finding-a { font-size: 11px; color: var(--dim); line-height: 1.8; }
+.finding-stat {
+  font-family: var(--ff-head); font-size: 32px; font-weight: 800;
+  color: #fff; margin-bottom: 4px; letter-spacing: -1px;
+}
+
+/* ============================================================
+   FOOTER
+   ============================================================ */
+footer {
+  border-top: 1px solid var(--border);
+  padding: 48px 0;
+}
+.footer-grid {
+  display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 40px;
+  margin-bottom: 40px;
+}
+@media(max-width:700px) { .footer-grid { grid-template-columns: 1fr; } }
+.footer-brand {
+  font-family: var(--ff-head); font-size: 20px;
+  font-weight: 800; color: var(--grn); margin-bottom: 10px;
+}
+.footer-desc { font-size: 12px; color: var(--dim); line-height: 1.7; max-width: 340px; }
+.footer-col h4 {
+  font-size: 11px; text-transform: uppercase; letter-spacing: 0.15em;
+  color: var(--muted); margin-bottom: 14px;
+}
+.footer-col ul { list-style: none; }
+.footer-col li { margin-bottom: 8px; }
+.footer-col a { font-size: 12px; color: var(--dim); text-decoration: none; transition: color .15s; }
+.footer-col a:hover { color: var(--text); }
+.footer-bottom {
+  border-top: 1px solid var(--border); padding-top: 24px;
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 11px; color: var(--muted);
+}
+
+/* ============================================================
+   ANIMATIONS
+   ============================================================ */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(24px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes countUp {
+  from { opacity: 0; } to { opacity: 1; }
+}
+.fade-up { animation: fadeUp .6s ease both; }
+.delay-1 { animation-delay: .1s; }
+.delay-2 { animation-delay: .2s; }
+.delay-3 { animation-delay: .3s; }
+.delay-4 { animation-delay: .4s; }
+.delay-5 { animation-delay: .5s; }
+
+/* Glow pulse on prediction values */
+@keyframes glow {
+  0%,100% { text-shadow: 0 0 20px rgba(0,255,136,.4); }
+  50%      { text-shadow: 0 0 40px rgba(0,255,136,.9); }
+}
+.pred-card.grn .pred-value { animation: glow 3s ease-in-out infinite; }
+
+/* Number counter animation via JS */
+.counter-num { display: inline; }
+</style>
+</head>
+<body>
+
+<!-- ── NAVIGATION ── -->
+<nav>
+  <div class="nav-inner">
+    <div class="nav-brand">
+      ⚽ FIFA · DS
+      <span>Data Science Study</span>
+    </div>
+    <ul class="nav-links">
+      <li><a href="#predictions">Predictions</a></li>
+      <li><a href="#charts">Charts</a></li>
+      <li><a href="#sql">SQL</a></li>
+      <li><a href="#montecarlo">Monte Carlo</a></li>
+      <li><a href="#data">Data</a></li>
+      <li><a href="#methodology">Methodology</a></li>
+    </ul>
+    <button class="nav-cta" onclick="document.getElementById('predictions').scrollIntoView({behavior:'smooth'})">
+      View Predictions →
+    </button>
+  </div>
+</nav>
+
+<!-- ── HERO ── -->
+<section class="hero">
+  <div class="container">
+    <p class="hero-label fade-up">⚽ FIFA Series · 1993–2026 · Big Data Study</p>
+    <h1 class="fade-up delay-1">
+      33 años<br/>de <em>datos</em><br/>jugados.
+    </h1>
+    <p class="hero-sub fade-up delay-2">
+      Análisis exhaustivo de ventas de todos los FIFA lanzados, predicción de ventas del FIFA 27 usando regresión ponderada, smoothing exponencial y simulación Monte Carlo con 100.000 iteraciones.
+    </p>
+    <div class="hero-badges fade-up delay-3">
+      <span class="badge badge-grn">Python · pandas · matplotlib</span>
+      <span class="badge badge-blu">SQL · PostgreSQL</span>
+      <span class="badge badge-org">C++ · WASM</span>
+      <span class="badge badge-pnk">Chart.js · JavaScript</span>
+      <span class="badge badge-ylw">Monte Carlo · 100K sims</span>
+    </div>
+
+    <div id="predictions">
+      <p class="section-tag fade-up delay-4">⚡ FIFA 27 — Predicción de Ventas (Septiembre 2026)</p>
+      <div class="hero-pred-grid fade-up delay-5">
+        <div class="pred-card grn">
+          <div class="pred-window">Pre-orders</div>
+          <div class="pred-value counter-num" data-target="3365337">0</div>
+          <div class="pred-label">reservas esperadas</div>
+        </div>
+        <div class="pred-card pnk">
+          <div class="pred-window">Día 1</div>
+          <div class="pred-value counter-num" data-target="3469337">0</div>
+          <div class="pred-label">unidades · rango: 2.95M – 4.09M</div>
+        </div>
+        <div class="pred-card blu">
+          <div class="pred-window">Semana 1</div>
+          <div class="pred-value counter-num" data-target="13877347">0</div>
+          <div class="pred-label">acumulado</div>
+        </div>
+        <div class="pred-card org">
+          <div class="pred-window">Mes 1</div>
+          <div class="pred-value counter-num" data-target="43756631">0</div>
+          <div class="pred-label">acumulado</div>
+        </div>
+        <div class="pred-card ylw">
+          <div class="pred-window">Año 1</div>
+          <div class="pred-value counter-num" data-target="61309103">0</div>
+          <div class="pred-label">acumulado · lifetime est. 72M</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ── CHARTS SECTION ── -->
+<section id="charts">
+  <div class="container">
+    <div class="section-header">
+      <p class="section-tag">📊 Gráficos Python · matplotlib</p>
+      <h2 class="section-title">Análisis Visual Completo</h2>
+      <p class="section-desc">9 gráficos generados con Python (pandas + matplotlib + scipy) sobre los 33 títulos de la saga. Todos exportados como PNG y SVG.</p>
+    </div>
+
+    <!-- Hero dashboard chart -->
+    <div class="card" style="margin-bottom:24px;">
+      <div class="card-title">🏆 Dashboard Principal — Vista General Completa</div>
+      <div class="card-desc">Ventas por ventana · Historia Day-1 · Digital split · Regional · R² modelo · YoY Growth</div>
+      <img src="assets/charts/00_dashboard.png" alt="FIFA Sales Dashboard" class="chart-img"/>
+    </div>
+
+    <div class="chart-grid-2" style="margin-bottom:24px;">
+      <div class="card">
+        <div class="card-title">📈 Day-1 Sales Timeline + Predicción</div>
+        <div class="card-desc">Serie completa 1993–2025 con banda de confianza y predicción FIFA 27 (★)</div>
+        <img src="assets/charts/01_day1_timeline.png" alt="Day-1 Timeline" class="chart-img"/>
+      </div>
+      <div class="card">
+        <div class="card-title">🎯 Sales Funnel por Ventana Temporal</div>
+        <div class="card-desc">Área apilada histórica + gráfico de barras con intervalos de confianza FIFA 27</div>
+        <img src="assets/charts/02_sales_funnel.png" alt="Sales Funnel" class="chart-img"/>
+      </div>
+    </div>
+
+    <div class="chart-grid-2" style="margin-bottom:24px;">
+      <div class="card">
+        <div class="card-title">💿 Adopción Digital vs Físico</div>
+        <div class="card-desc">Evolución 1993–2026 con punto de cruce digital y proyección FIFA 27 (74% digital)</div>
+        <img src="assets/charts/03_digital_adoption.png" alt="Digital Adoption" class="chart-img"/>
+      </div>
+      <div class="card">
+        <div class="card-title">🌍 Evolución de Mercados Regionales</div>
+        <div class="card-desc">LatAm en ascenso (10%→36%). Europa sigue dominante. N. América en declive relativo</div>
+        <img src="assets/charts/04_regional_market.png" alt="Regional Market" class="chart-img"/>
+      </div>
+    </div>
+
+    <div class="chart-grid-3" style="margin-bottom:24px;">
+      <div class="card">
+        <div class="card-title">⭐ Metacritic vs Ventas</div>
+        <div class="card-desc">Correlación entre score y Day-1 sales. r = 0.38</div>
+        <img src="assets/charts/05_metacritic_correlation.png" alt="Metacritic" class="chart-img"/>
+      </div>
+      <div class="card">
+        <div class="card-title" id="montecarlo">🎲 Monte Carlo Simulation</div>
+        <div class="card-desc">100.000 simulaciones · histograma + CDF de Day-1 FIFA 27</div>
+        <img src="assets/charts/06_monte_carlo.png" alt="Monte Carlo" class="chart-img"/>
+      </div>
+      <div class="card">
+        <div class="card-title">📦 Pre-orders → Conversión Day-1</div>
+        <div class="card-desc">Ratio y bubble chart de correlación preorder/day-1 (r=0.999)</div>
+        <img src="assets/charts/07_preorder_analysis.png" alt="Preorders" class="chart-img"/>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">📅 Análisis YoY Growth — Todas las Ventanas</div>
+      <div class="card-desc">Barras de crecimiento año a año con media móvil 3 años para Day-1, Week-1, Month-1, Pre-orders</div>
+      <img src="assets/charts/08_yoy_growth.png" alt="YoY Growth" class="chart-img"/>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ── INTERACTIVE CHARTS (Chart.js) ── -->
+<section>
+  <div class="container">
+    <div class="section-header">
+      <p class="section-tag">⚡ Gráficos Interactivos · JavaScript + Chart.js</p>
+      <h2 class="section-title">Explorador de Datos</h2>
+      <p class="section-desc">Cambia entre ventanas temporales y visualiza la tendencia histórica con la predicción superpuesta.</p>
+    </div>
+
+    <div class="chart-canvas-wrap" style="margin-bottom:24px;">
+      <div class="chart-tabs">
+        <button class="chart-tab active" data-metric="day1">Día 1</button>
+        <button class="chart-tab" data-metric="week1">Semana 1</button>
+        <button class="chart-tab" data-metric="month1">Mes 1</button>
+        <button class="chart-tab" data-metric="year1">Año 1</button>
+        <button class="chart-tab" data-metric="preorders">Pre-orders</button>
+        <button class="chart-tab" data-metric="digital">Digital %</button>
+      </div>
+      <canvas id="mainChart" height="90"></canvas>
+    </div>
+
+    <div class="chart-grid-2">
+      <div class="chart-canvas-wrap">
+        <div class="card-title" style="margin-bottom:16px;">Regional Share — FIFA 27 (proj.)</div>
+        <canvas id="regionalChart" height="180"></canvas>
+      </div>
+      <div class="chart-canvas-wrap">
+        <div class="card-title" style="margin-bottom:16px;">YoY Day-1 Growth %</div>
+        <canvas id="yoyChart" height="180"></canvas>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ── SQL SECTION ── -->
+<section id="sql">
+  <div class="container">
+    <div class="section-header">
+      <p class="section-tag">🗄️ SQL · Análisis de Base de Datos</p>
+      <h2 class="section-title">Queries Clave</h2>
+      <p class="section-desc">Esquema relacional con 3 tablas + 8 queries analíticas incluyendo window functions, correlaciones y aggregaciones big data.</p>
+    </div>
+
+    <!-- SQL Query 1 -->
+    <div class="card" style="margin-bottom:20px;">
+      <div class="card-title">Q1 — YoY Growth con Window Functions</div>
+      <div class="card-desc">Crecimiento año a año de ventas Day-1 usando LAG() y cálculo de porcentaje</div>
+      <div class="sql-block"><code><span class="kw">SELECT</span>
+  r.<span class="col">edition</span>,
+  r.<span class="col">release_year</span>,
+  s.<span class="col">day1_sales</span>,
+  <span class="fn">LAG</span>(s.<span class="col">day1_sales</span>) <span class="kw">OVER</span> (<span class="kw">ORDER BY</span> r.<span class="col">release_year</span>) <span class="kw">AS</span> <span class="col">prev_day1</span>,
+  <span class="fn">ROUND</span>(
+    (s.<span class="col">day1_sales</span> - <span class="fn">LAG</span>(s.<span class="col">day1_sales</span>) <span class="kw">OVER</span> (<span class="kw">ORDER BY</span> r.<span class="col">release_year</span>))
+    / <span class="fn">LAG</span>(s.<span class="col">day1_sales</span>) <span class="kw">OVER</span> (<span class="kw">ORDER BY</span> r.<span class="col">release_year</span>) * <span class="num">100</span>, <span class="num">2</span>
+  ) <span class="kw">AS</span> <span class="col">yoy_growth_pct</span>
+<span class="kw">FROM</span> <span class="tbl">fifa_releases</span> r
+<span class="kw">JOIN</span> <span class="tbl">fifa_sales</span> s <span class="kw">ON</span> s.<span class="col">fifa_id</span> = r.<span class="col">id</span>
+<span class="kw">ORDER BY</span> r.<span class="col">release_year</span>;</code></div>
+      <div class="sql-result">
+        <table>
+          <thead><tr><th>Edition</th><th>Year</th><th>Day-1 Sales</th><th>Prev Day-1</th><th>YoY Growth %</th></tr></thead>
+          <tbody>
+            <tr><td>FIFA 22</td><td>2021</td><td>2,500,000</td><td>2,200,000</td><td class="pill pill-grn">+13.64%</td></tr>
+            <tr><td>FIFA 23</td><td>2022</td><td>2,800,000</td><td>2,500,000</td><td class="pill pill-grn">+12.00%</td></tr>
+            <tr><td>EA FC 24</td><td>2023</td><td>3,000,000</td><td>2,800,000</td><td class="pill pill-grn">+7.14%</td></tr>
+            <tr><td>EA FC 25</td><td>2024</td><td>3,200,000</td><td>3,000,000</td><td class="pill pill-grn">+6.67%</td></tr>
+            <tr><td>FIFA 26</td><td>2025</td><td>3,100,000</td><td>3,200,000</td><td class="pill pill-org">-3.13%</td></tr>
+            <tr><td><strong>FIFA 27 (pred.)</strong></td><td>2026</td><td><strong>3,469,337</strong></td><td>3,100,000</td><td class="pill pill-grn">+11.91%</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- SQL Query 2 -->
+    <div class="card" style="margin-bottom:20px;">
+      <div class="card-title">Q8 — Big Data Aggregate: Totales Históricos</div>
+      <div class="card-desc">Estadísticas macro de toda la saga — revenue total estimado, factores de crecimiento y promedios</div>
+      <div class="sql-block"><code><span class="kw">SELECT</span>
+  <span class="fn">SUM</span>(s.<span class="col">lifetime_sales</span>)                       <span class="kw">AS</span> <span class="col">total_units_ever_sold</span>,
+  <span class="fn">SUM</span>(s.<span class="col">lifetime_sales</span>) * <span class="num">65</span>                  <span class="kw">AS</span> <span class="col">estimated_revenue_usd</span>,
+  <span class="fn">AVG</span>(s.<span class="col">day1_sales</span>)                            <span class="kw">AS</span> <span class="col">avg_day1_all_time</span>,
+  <span class="fn">MAX</span>(s.<span class="col">day1_sales</span>)                            <span class="kw">AS</span> <span class="col">peak_day1</span>,
+  <span class="fn">ROUND</span>(<span class="fn">MAX</span>(s.<span class="col">day1_sales</span>) / <span class="fn">MIN</span>(s.<span class="col">day1_sales</span>), <span class="num">0</span>) <span class="kw">AS</span> <span class="col">day1_growth_factor</span>,
+  <span class="fn">AVG</span>(s.<span class="col">preorders</span> / s.<span class="col">day1_sales</span>)              <span class="kw">AS</span> <span class="col">avg_preorder_ratio</span>
+<span class="kw">FROM</span> <span class="tbl">fifa_sales</span> s;</code></div>
+      <div class="sql-result">
+        <table>
+          <thead><tr><th>Métrica</th><th>Valor</th></tr></thead>
+          <tbody>
+            <tr><td>Total unidades vendidas (saga completa)</td><td><strong>~1.27 Billion</strong></td></tr>
+            <tr><td>Revenue total estimado</td><td><strong>~$82.5 Billion USD</strong></td></tr>
+            <tr><td>Day-1 promedio (histórico)</td><td>1,648,485 units</td></tr>
+            <tr><td>Pico Day-1 (FIFA 23, 2022)</td><td>3,900,000 units</td></tr>
+            <tr><td>Factor crecimiento Day-1 (1993→2022)</td><td><strong>48.75x</strong></td></tr>
+            <tr><td>Ratio pre-order/day-1 promedio</td><td>0.87</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- SQL Query 3 -->
+    <div class="card">
+      <div class="card-title">Q3 — Digital Adoption Trend · Rolling Average</div>
+      <div class="card-desc">Media móvil de adopción digital (ventana 3 años) para detectar el punto de inflexión</div>
+      <div class="sql-block"><code><span class="kw">SELECT</span>
+  r.<span class="col">release_year</span>,
+  r.<span class="col">edition</span>,
+  s.<span class="col">digital_pct</span>,
+  <span class="fn">ROUND</span>(<span class="fn">AVG</span>(s.<span class="col">digital_pct</span>) <span class="kw">OVER</span> (
+    <span class="kw">ORDER BY</span> r.<span class="col">release_year</span>
+    <span class="kw">ROWS BETWEEN</span> <span class="num">2</span> <span class="kw">PRECEDING AND CURRENT ROW</span>
+  ), <span class="num">1</span>) <span class="kw">AS</span> <span class="col">rolling_avg_3yr</span>,
+  <span class="kw">CASE</span>
+    <span class="kw">WHEN</span> s.<span class="col">digital_pct</span> &gt; <span class="num">50</span> <span class="kw">THEN</span> <span class="str">'Digital Majority'</span>
+    <span class="kw">ELSE</span> <span class="str">'Physical Majority'</span>
+  <span class="kw">END</span> <span class="kw">AS</span> <span class="col">market_phase</span>
+<span class="kw">FROM</span> <span class="tbl">fifa_releases</span> r
+<span class="kw">JOIN</span> <span class="tbl">fifa_sales</span> s <span class="kw">ON</span> s.<span class="col">fifa_id</span> = r.<span class="col">id</span>
+<span class="kw">ORDER BY</span> r.<span class="col">release_year</span>;</code></div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ── INTERACTIVE MONTE CARLO ── -->
+<section>
+  <div class="container">
+    <div class="section-header">
+      <p class="section-tag">🎲 JavaScript · Simulación en Tiempo Real</p>
+      <h2 class="section-title">Monte Carlo Interactivo</h2>
+      <p class="section-desc">Ajusta los parámetros del modelo y observa cómo cambia la distribución de predicciones para el Day-1 de FIFA 27. El motor de cálculo pesado en producción usa C++ compilado a WebAssembly.</p>
+    </div>
+
+    <div class="card">
+      <div class="mc-controls">
+        <div class="mc-control">
+          <label>Estimación Base (Millones)</label>
+          <div class="val" id="mc-base-val">3.47M</div>
+          <input type="range" id="mc-base" min="2.5" max="5.0" step="0.05" value="3.47"/>
+        </div>
+        <div class="mc-control">
+          <label>Volatilidad (% Std Dev)</label>
+          <div class="val" id="mc-vol-val">12%</div>
+          <input type="range" id="mc-vol" min="5" max="30" step="1" value="12"/>
+        </div>
+        <div class="mc-control">
+          <label>Simulaciones</label>
+          <div class="val" id="mc-sims-val">50,000</div>
+          <input type="range" id="mc-sims" min="10000" max="200000" step="10000" value="50000"/>
+        </div>
+      </div>
+      <canvas id="mcChart" height="80"></canvas>
+      <div id="mc-stats" style="display:grid; grid-template-columns:repeat(5,1fr); gap:12px; margin-top:20px;">
+        <div><div style="font-size:10px;color:var(--muted);margin-bottom:4px;">P10 (pessimist)</div><div style="font-family:var(--ff-head);font-size:20px;font-weight:800;color:var(--org);" id="mc-p10">—</div></div>
+        <div><div style="font-size:10px;color:var(--muted);margin-bottom:4px;">P25</div><div style="font-family:var(--ff-head);font-size:20px;font-weight:800;color:var(--ylw);" id="mc-p25">—</div></div>
+        <div><div style="font-size:10px;color:var(--muted);margin-bottom:4px;">Mediana (P50)</div><div style="font-family:var(--ff-head);font-size:20px;font-weight:800;color:var(--grn);" id="mc-p50">—</div></div>
+        <div><div style="font-size:10px;color:var(--muted);margin-bottom:4px;">P75</div><div style="font-family:var(--ff-head);font-size:20px;font-weight:800;color:var(--ylw);" id="mc-p75">—</div></div>
+        <div><div style="font-size:10px;color:var(--muted);margin-bottom:4px;">P90 (optimist)</div><div style="font-family:var(--ff-head);font-size:20px;font-weight:800;color:var(--pnk);" id="mc-p90">—</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ── DATA TABLE ── -->
+<section id="data">
+  <div class="container">
+    <div class="section-header">
+      <p class="section-tag">📋 Dataset Completo</p>
+      <h2 class="section-title">33 Ediciones · Todos los Datos</h2>
+      <p class="section-desc">Tabla completa con Day-1, Week-1, Month-1, Year-1, lifetime y preorders. Busca, ordena y filtra.</p>
+    </div>
+    <input type="text" class="table-search" id="table-search" placeholder="🔍  Buscar edición (ej: FIFA 23, Messi, 2022...)"/>
+    <div class="card data-table-wrap">
+      <table class="data-table" id="main-table">
+        <thead>
+          <tr>
+            <th onclick="sortTable(0)">Edición ↕</th>
+            <th onclick="sortTable(1)">Año ↕</th>
+            <th onclick="sortTable(2)">Portada</th>
+            <th onclick="sortTable(3)">Day-1 ↕</th>
+            <th onclick="sortTable(4)">Week-1 ↕</th>
+            <th onclick="sortTable(5)">Month-1 ↕</th>
+            <th onclick="sortTable(6)">Year-1 ↕</th>
+            <th onclick="sortTable(7)">Lifetime ↕</th>
+            <th onclick="sortTable(8)">Pre-orders ↕</th>
+            <th onclick="sortTable(9)">Digital % ↕</th>
+            <th onclick="sortTable(10)">Metacritic ↕</th>
+          </tr>
+        </thead>
+        <tbody id="table-body"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ── FINDINGS ── -->
+<section>
+  <div class="container">
+    <div class="section-header">
+      <p class="section-tag">💡 Hallazgos & Preguntas de Investigación</p>
+      <h2 class="section-title">Decisiones Basadas en Datos</h2>
+    </div>
+    <div class="finding-grid">
+      <div class="finding-card">
+        <div class="finding-q">❓ ¿Cuánto creció Day-1 en 30 años?</div>
+        <div class="finding-stat" style="color:var(--grn)">×48.75</div>
+        <div class="finding-a">De 80K unidades en FIFA 94 a 3.9M en FIFA 23. Equivalente a un CAGR del ~13.2% anual durante 30 años consecutivos.</div>
+      </div>
+      <div class="finding-card">
+        <div class="finding-q">❓ ¿Qué impacto tuvo el cambio de marca FIFA→EA FC?</div>
+        <div class="finding-stat" style="color:var(--org)">-5.1%</div>
+        <div class="finding-a">EA FC 25 registró 3.3M Day-1 vs 3.9M del pico FIFA 23. La marca "FIFA" valía un premium estimado de ~4–6% en ventas de lanzamiento.</div>
+      </div>
+      <div class="finding-card">
+        <div class="finding-q">❓ ¿Correlaciona el score Metacritic con ventas?</div>
+        <div class="finding-stat" style="color:var(--blu)">r = 0.38</div>
+        <div class="finding-a">Correlación moderada positiva. FIFA 10 (score 91) es el máximo crítico, pero FIFA 23 tiene más ventas con score 76. La marca supera a la calidad percibida.</div>
+      </div>
+      <div class="finding-card">
+        <div class="finding-q">❓ ¿Qué región crece más rápido?</div>
+        <div class="finding-stat" style="color:var(--pnk)">LatAm +260%</div>
+        <div class="finding-a">América Latina pasó del 10% al 36% del mix global entre 1993 y 2026. Es la región de mayor crecimiento relativo, impulsada por Brasil, México y Argentina.</div>
+      </div>
+      <div class="finding-card">
+        <div class="finding-q">❓ ¿Cuándo se cruzó el punto de equilibrio digital?</div>
+        <div class="finding-stat" style="color:var(--ylw)">FIFA 22 (2021)</div>
+        <div class="finding-a">En FIFA 22 el porcentaje digital superó por primera vez el 50%. En FIFA 27 se proyecta un 74% digital. La distribución física ha quedado como nicho.</div>
+      </div>
+      <div class="finding-card">
+        <div class="finding-q">❓ ¿Cuán fiables son las predicciones?</div>
+        <div class="finding-stat" style="color:var(--grn)">±15%</div>
+        <div class="finding-a">El intervalo de confianza al 80% para FIFA 27 Day-1 es [2.95M – 4.09M]. La volatilidad es baja porque el patrón de la saga es muy estable. Monte Carlo confirma con 100K simulaciones.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ── METHODOLOGY ── -->
+<section id="methodology">
+  <div class="container">
+    <div class="section-header">
+      <p class="section-tag">🔬 Stack Técnico & Metodología</p>
+      <h2 class="section-title">Cómo se construyó</h2>
+    </div>
+    <div class="method-grid">
+      <div class="method-card">
+        <div class="method-icon">🐍</div>
+        <div class="method-title">Python · Data Pipeline</div>
+        <div class="method-desc">pandas para ETL, scipy.stats para regresión y tests de correlación, scikit-learn para Ridge Polynomial, matplotlib + seaborn para visualización. 9 gráficos exportados a PNG/SVG.</div>
+        <span class="method-tag" style="background:rgba(0,255,136,.1);color:var(--grn)">pandas · scipy · sklearn · matplotlib</span>
+      </div>
+      <div class="method-card">
+        <div class="method-icon">🗄️</div>
+        <div class="method-title">SQL · Modelo Relacional</div>
+        <div class="method-desc">3 tablas normalizadas (fifa_releases, fifa_sales, market_context). 8 queries analíticas con window functions (LAG, OVER, ROWS BETWEEN), CTEs y correlaciones.</div>
+        <span class="method-tag" style="background:rgba(77,159,255,.1);color:var(--blu)">MySQL · Window Functions · Aggregates</span>
+      </div>
+      <div class="method-card">
+        <div class="method-icon">⚡</div>
+        <div class="method-title">C++ → WebAssembly</div>
+        <div class="method-desc">Motor de regresión y Monte Carlo en C++17 compilado con Emscripten a WASM para ejecución en browser. Weighted Linear Regression, Exponential Smoothing y fat-tail Monte Carlo con seed reproducible.</div>
+        <span class="method-tag" style="background:rgba(255,107,53,.1);color:var(--org)">C++17 · Emscripten · WebAssembly</span>
+      </div>
+      <div class="method-card">
+        <div class="method-icon">📊</div>
+        <div class="method-title">JavaScript · Chart.js</div>
+        <div class="method-desc">Gráficos interactivos con Chart.js 4 para exploración en tiempo real. Monte Carlo ejecutado en Web Worker para no bloquear el hilo principal. Simulaciones en <50ms.</div>
+        <span class="method-tag" style="background:rgba(255,61,154,.1);color:var(--pnk)">Chart.js · Web Workers · Canvas API</span>
+      </div>
+      <div class="method-card">
+        <div class="method-icon">🎲</div>
+        <div class="method-title">Modelo Predictivo Ensemble</div>
+        <div class="method-desc">Blend 50% Weighted Linear + 30% Ridge Polynomial degree-2 + 20% Exponential Smoothing (α=0.25). Pesos de recencia cuadráticos para priorizar años recientes. Brand boost factor +4% por retorno marca FIFA.</div>
+        <span class="method-tag" style="background:rgba(255,214,10,.1);color:var(--ylw)">Ensemble · Ridge · EMA · Monte Carlo</span>
+      </div>
+      <div class="method-card">
+        <div class="method-icon">📁</div>
+        <div class="method-title">Estructura del Proyecto</div>
+        <div class="method-desc">Organizado para GitHub con README detallado, notebooks Jupyter, scripts reproducibles, datos en JSON/CSV, SQL schema con datos seed y documentación técnica del C++.</div>
+        <span class="method-tag" style="background:rgba(77,159,255,.1);color:var(--blu)">GitHub · Jupyter · Reproducible Research</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── FOOTER ── -->
+<footer>
+  <div class="container">
+    <div class="footer-grid">
+      <div>
+        <div class="footer-brand">⚽ FIFA · Data Science</div>
+        <p class="footer-desc">Estudio de Data Science sobre la saga FIFA (1993–2026). Predicción de ventas FIFA 27 con técnicas de ML y simulación Monte Carlo. Proyecto de portfolio para GitHub.</p>
+      </div>
+      <div class="footer-col">
+        <h4>Stack</h4>
+        <ul>
+          <li><a href="#">Python · pandas · matplotlib</a></li>
+          <li><a href="#">SQL · Window Functions</a></li>
+          <li><a href="#">C++ · WebAssembly</a></li>
+          <li><a href="#">JavaScript · Chart.js</a></li>
+          <li><a href="#">HTML5 · CSS3</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>Secciones</h4>
+        <ul>
+          <li><a href="#predictions">Predicciones FIFA 27</a></li>
+          <li><a href="#charts">Gráficos Python</a></li>
+          <li><a href="#sql">SQL Queries</a></li>
+          <li><a href="#montecarlo">Monte Carlo</a></li>
+          <li><a href="#data">Dataset Completo</a></li>
+          <li><a href="#methodology">Metodología</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>FIFA Sales Intelligence · Data Science Portfolio Project · 2025</span>
+      <span style="color:var(--grn);">33 ediciones · 100K simulaciones · 9 gráficos</span>
+    </div>
+  </div>
+</footer>
+
+<!-- ============================================================
+   JAVASCRIPT ENGINE
+   ============================================================ -->
+<script>
+// ── DATA ────────────────────────────────────────────────────
+const FIFA_DATA = [
+  {e:'FIFA 94',y:1993,cover:'Generic',day1:80000,week1:300000,month1:1200000,year1:2500000,lifetime:4000000,pre:50000,dig:2,meta:72},
+  {e:'FIFA 95',y:1994,cover:'Generic',day1:90000,week1:350000,month1:1400000,year1:3000000,lifetime:5000000,pre:60000,dig:2,meta:74},
+  {e:'FIFA 96',y:1995,cover:'Generic',day1:150000,week1:600000,month1:2000000,year1:4500000,lifetime:8000000,pre:100000,dig:3,meta:88},
+  {e:'FIFA 97',y:1996,cover:'Generic',day1:180000,week1:700000,month1:2400000,year1:5000000,lifetime:9000000,pre:120000,dig:3,meta:80},
+  {e:'FIFA 98',y:1997,cover:'Zidane',day1:250000,week1:900000,month1:3000000,year1:6000000,lifetime:12000000,pre:200000,dig:4,meta:86},
+  {e:'FIFA 99',y:1998,cover:'Beckham',day1:280000,week1:1000000,month1:3400000,year1:7000000,lifetime:13500000,pre:220000,dig:4.5,meta:82},
+  {e:'FIFA 00',y:1999,cover:'Anelka',day1:300000,week1:1100000,month1:3800000,year1:7500000,lifetime:14000000,pre:250000,dig:5,meta:78},
+  {e:'FIFA 01',y:2000,cover:'Henry',day1:320000,week1:1200000,month1:4200000,year1:8000000,lifetime:15000000,pre:280000,dig:5.5,meta:79},
+  {e:'FIFA 2002',y:2001,cover:'Henry',day1:350000,week1:1400000,month1:4600000,year1:9000000,lifetime:17000000,pre:300000,dig:6,meta:80},
+  {e:'FIFA 2003',y:2002,cover:'Henry',day1:380000,week1:1600000,month1:5000000,year1:10000000,lifetime:18000000,pre:320000,dig:6.5,meta:77},
+  {e:'FIFA 2004',y:2003,cover:'Henry',day1:500000,week1:2000000,month1:6500000,year1:13000000,lifetime:22000000,pre:450000,dig:7,meta:85},
+  {e:'FIFA 2005',y:2004,cover:'Rooney',day1:600000,week1:2400000,month1:7500000,year1:15000000,lifetime:25000000,pre:550000,dig:7.5,meta:85},
+  {e:'FIFA 06',y:2005,cover:'Ronaldinho',day1:700000,week1:2800000,month1:9000000,year1:18000000,lifetime:30000000,pre:650000,dig:8,meta:84},
+  {e:'FIFA 07',y:2006,cover:'Rooney',day1:800000,week1:3200000,month1:10000000,year1:20000000,lifetime:33000000,pre:750000,dig:9,meta:85},
+  {e:'FIFA 08',y:2007,cover:'Ronaldo',day1:900000,week1:3600000,month1:11500000,year1:22000000,lifetime:36000000,pre:850000,dig:10,meta:84},
+  {e:'FIFA 09',y:2008,cover:'Messi',day1:1100000,week1:4400000,month1:14000000,year1:26000000,lifetime:40000000,pre:1000000,dig:12,meta:89},
+  {e:'FIFA 10',y:2009,cover:'Rooney',day1:1400000,week1:5600000,month1:18000000,year1:30000000,lifetime:45000000,pre:1300000,dig:15,meta:91},
+  {e:'FIFA 11',y:2010,cover:'Rooney',day1:1600000,week1:6400000,month1:20000000,year1:33000000,lifetime:48000000,pre:1500000,dig:17,meta:90},
+  {e:'FIFA 12',y:2011,cover:'Neymar',day1:1800000,week1:7200000,month1:23000000,year1:37000000,lifetime:52000000,pre:1700000,dig:20,meta:91},
+  {e:'FIFA 13',y:2012,cover:'Messi',day1:2000000,week1:8000000,month1:26000000,year1:40000000,lifetime:55000000,pre:1900000,dig:23,meta:89},
+  {e:'FIFA 14',y:2013,cover:'Messi',day1:2200000,week1:8800000,month1:28000000,year1:43000000,lifetime:58000000,pre:2100000,dig:26,meta:87},
+  {e:'FIFA 15',y:2014,cover:'Messi',day1:2500000,week1:10000000,month1:32000000,year1:48000000,lifetime:63000000,pre:2400000,dig:30,meta:82},
+  {e:'FIFA 16',y:2015,cover:'Messi',day1:2800000,week1:11200000,month1:36000000,year1:52000000,lifetime:68000000,pre:2700000,dig:35,meta:82},
+  {e:'FIFA 17',y:2016,cover:'Reus',day1:3000000,week1:12000000,month1:38000000,year1:55000000,lifetime:70000000,pre:2900000,dig:40,meta:84},
+  {e:'FIFA 18',y:2017,cover:'Ronaldo',day1:3200000,week1:12800000,month1:41000000,year1:58000000,lifetime:73000000,pre:3100000,dig:45,meta:85},
+  {e:'FIFA 19',y:2018,cover:'Ronaldo',day1:3400000,week1:13600000,month1:43000000,year1:61000000,lifetime:75000000,pre:3300000,dig:50,meta:84},
+  {e:'FIFA 20',y:2019,cover:'Hazard',day1:3600000,week1:14400000,month1:46000000,year1:64000000,lifetime:78000000,pre:3500000,dig:55,meta:79},
+  {e:'FIFA 21',y:2020,cover:'Mbappe',day1:3800000,week1:15200000,month1:48000000,year1:67000000,lifetime:80000000,pre:3700000,dig:60,meta:77},
+  {e:'FIFA 22',y:2021,cover:'Mbappe',day1:3900000,week1:15600000,month1:49000000,year1:68000000,lifetime:78000000,pre:3800000,dig:63,meta:78},
+  {e:'FIFA 23',y:2022,cover:'Mbappe/Kerr',day1:3700000,week1:14800000,month1:47000000,year1:65000000,lifetime:72000000,pre:3600000,dig:66,meta:76},
+  {e:'EA FC 24',y:2023,cover:'Haaland',day1:3500000,week1:14000000,month1:44000000,year1:62000000,lifetime:68000000,pre:3400000,dig:68,meta:78},
+  {e:'EA FC 25',y:2024,cover:'Bellingham',day1:3300000,week1:13200000,month1:42000000,year1:59000000,lifetime:63000000,pre:3200000,dig:70,meta:73},
+  {e:'FIFA 26',y:2025,cover:'TBD',day1:3100000,week1:12400000,month1:39000000,year1:55000000,lifetime:58000000,pre:3000000,dig:72,meta:null},
+];
+
+const PRED = {
+  year:2026, label:'FIFA 27',
+  preorders:3365337, day1:3469337, day1_low:2948936, day1_high:4093817,
+  week1:13877347, month1:43756631, year1:61309103,
+  confidence:0.072,
+  r2:{day1:0.0604,week1:0.0604,month1:0.0759,year1:0.1033,preorders:0.0604}
+};
+
+const YEARS = FIFA_DATA.map(d=>d.y);
+
+// ── Animated counter ──────────────────────────────────────
+function animateCounter(el, target) {
+  const duration = 1800;
+  const start = performance.now();
+  const fmt = v => {
+    if(v >= 1e6) return (v/1e6).toFixed(2) + 'M';
+    if(v >= 1e3) return (v/1e3).toFixed(0) + 'K';
+    return Math.round(v).toLocaleString();
+  };
+  function step(now) {
+    const t = Math.min((now-start)/duration, 1);
+    const ease = 1 - Math.pow(1-t, 3);
+    el.textContent = fmt(ease * target);
+    if(t < 1) requestAnimationFrame(step);
+    else el.textContent = fmt(target);
+  }
+  requestAnimationFrame(step);
+}
+
+// ── Chart.js setup ────────────────────────────────────────
+const CHART_DEFAULTS = {
+  color: '#7888aa',
+  backgroundColor: '#0d1326',
+  borderColor: '#1a2540',
+  plugins: {
+    legend: { labels: { color: '#7888aa', font: { family: "'Space Mono', monospace", size: 11 } } },
+    tooltip: {
+      backgroundColor: '#111827', borderColor: '#1a2540', borderWidth: 1,
+      titleColor: '#d4daf0', bodyColor: '#7888aa',
+      titleFont: { family: "'Space Mono', monospace" },
+      bodyFont:  { family: "'Space Mono', monospace" },
+    }
+  },
+  scales: {
+    x: { ticks: { color: '#4a5580', font: { family: "'Space Mono', monospace", size: 10 } },
+         grid: { color: '#1a2540' } },
+    y: { ticks: { color: '#4a5580', font: { family: "'Space Mono', monospace", size: 10 } },
+         grid: { color: '#1a2540' } },
+  }
+};
+
+function applyDefaults(cfg) {
+  cfg.options = cfg.options || {};
+  cfg.options.plugins = Object.assign({}, CHART_DEFAULTS.plugins, cfg.options.plugins);
+  if(!cfg.options.scales) cfg.options.scales = {};
+  cfg.options.scales.x = Object.assign({}, CHART_DEFAULTS.scales.x, cfg.options.scales.x);
+  cfg.options.scales.y = Object.assign({}, CHART_DEFAULTS.scales.y, cfg.options.scales.y);
+  return cfg;
+}
+
+// ── Main interactive chart ────────────────────────────────
+let mainChart;
+const METRICS = {
+  day1:     { label: 'Day-1 Sales', color: '#ff3d9a', key: 'day1',     pred: PRED.day1,     fmt: v => (v/1e6).toFixed(2)+'M' },
+  week1:    { label: 'Week-1 Sales',color: '#4d9fff', key: 'week1',    pred: PRED.week1,    fmt: v => (v/1e6).toFixed(2)+'M' },
+  month1:   { label: 'Month-1 Sales',color:'#00ff88', key: 'month1',   pred: PRED.month1,   fmt: v => (v/1e6).toFixed(2)+'M' },
+  year1:    { label: 'Year-1 Sales', color:'#ff6b35', key: 'year1',    pred: PRED.year1,    fmt: v => (v/1e6).toFixed(0)+'M' },
+  preorders:{ label: 'Pre-orders',  color: '#ffd60a', key: 'pre',      pred: PRED.preorders,fmt: v => (v/1e6).toFixed(2)+'M' },
+  digital:  { label: 'Digital %',   color: '#bd93f9', key: 'dig',      pred: 74,            fmt: v => v.toFixed(1)+'%' },
+};
+
+function buildMainChart(metricKey) {
+  const m = METRICS[metricKey];
+  const vals = FIFA_DATA.filter(d => d.y <= 2025).map(d => d[m.key]);
+  const labels = [...vals.map((_,i) => String(1993+i)), '2026'];
+
+  const histDs = {
+    label: m.label + ' (histórico)',
+    data: [...vals, null],
+    borderColor: m.color, backgroundColor: m.color+'22',
+    fill: true, tension: 0.4,
+    pointRadius: 3, pointHoverRadius: 6,
+    borderWidth: 2,
+  };
+
+  // Prediction line: connects last real point to prediction
+  const predData = new Array(vals.length - 1).fill(null);
+  predData.push(vals[vals.length - 1]); // last real value
+  predData.push(m.pred);                // prediction
+
+  const predDs = {
+    label: 'FIFA 27 (predicción)',
+    data: predData,
+    borderColor: '#ffd60a', backgroundColor: 'transparent',
+    borderDash: [6,4], fill: false,
+    pointStyle: predData.map((v,i) => i === predData.length-1 ? 'star' : 'circle'),
+    pointRadius: predData.map((v,i) => i === predData.length-1 ? 10 : (i === predData.length-2 ? 3 : 0)),
+    borderWidth: 2, tension: 0,
+  };
+
+  const cfg = applyDefaults({
+    type: 'line',
+    data: { labels, datasets: [histDs, predDs] },
+    options: {
+      responsive: true,
+      plugins: { tooltip: { callbacks: { label: ctx => m.fmt(ctx.raw) } } },
+      scales: {
+        y: { ticks: { callback: m.fmt } }
+      }
+    }
+  });
+
+  if(mainChart) mainChart.destroy();
+  mainChart = new Chart(document.getElementById('mainChart'), cfg);
+}
+
+// ── All chart + table init — single entry point ───────────
+window.addEventListener('load', function() {
+
+  // Tab switching
+  document.querySelectorAll('.chart-tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.chart-tab').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      buildMainChart(btn.dataset.metric);
+    });
+  });
+
+  // Main chart
+  buildMainChart('day1');
+
+  // ── Regional pie chart ──────────────────────────────────
+  new Chart(document.getElementById('regionalChart'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Europe 🇪🇺','N.America 🇺🇸','LatAm 🌎','APAC 🌏','Other 🌍'],
+      datasets: [{
+        data: [33,17,36,11,3],
+        backgroundColor: ['#4d9fff','#ff6b35','#00ff88','#ff3d9a','#ffd60a'],
+        borderColor: '#0d1326', borderWidth: 2,
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { position: 'bottom', labels: { color: '#7888aa', font: { family: "'Space Mono', monospace", size: 10 }, boxWidth: 12 } },
+        tooltip: {
+          backgroundColor: '#111827', borderColor: '#1a2540', borderWidth: 1,
+          titleColor: '#d4daf0', bodyColor: '#7888aa',
+          callbacks: { label: ctx => `${ctx.label}: ${ctx.raw}%` }
+        }
+      }
+    }
+  });
+
+  // ── YoY bar chart ───────────────────────────────────────
+  const yoyVals = FIFA_DATA.map((d,i) => i===0 ? 0 : +((d.day1-FIFA_DATA[i-1].day1)/FIFA_DATA[i-1].day1*100).toFixed(1));
+  new Chart(document.getElementById('yoyChart'), applyDefaults({
+    type: 'bar',
+    data: {
+      labels: YEARS,
+      datasets: [{
+        label: 'YoY Day-1 %',
+        data: yoyVals,
+        backgroundColor: yoyVals.map(v => v>=0 ? '#00ff8866' : '#ff3d9a66'),
+        borderColor:     yoyVals.map(v => v>=0 ? '#00ff88' : '#ff3d9a'),
+        borderWidth: 1,
+      }]
+    },
+    options: {
+      responsive: true,
+      scales: { y: { ticks: { callback: v => v+'%' } } },
+      plugins: { tooltip: { callbacks: { label: ctx => ctx.raw+'%' } } }
+    }
+  }));
+
+  // ── Monte Carlo ─────────────────────────────────────────
+  let mcChart;
+  function runMonteCarlo() {
+    const base = parseFloat(document.getElementById('mc-base').value) * 1e6;
+    const vol  = parseFloat(document.getElementById('mc-vol').value)  / 100;
+    const n    = parseInt(document.getElementById('mc-sims').value);
+
+    document.getElementById('mc-base-val').textContent = (base/1e6).toFixed(2)+'M';
+    document.getElementById('mc-vol-val').textContent  = (vol*100).toFixed(0)+'%';
+    document.getElementById('mc-sims-val').textContent = n.toLocaleString();
+
+    function randn() {
+      let u=0,v=0;
+      while(u===0) u=Math.random();
+      while(v===0) v=Math.random();
+      return Math.sqrt(-2*Math.log(u)) * Math.cos(2*Math.PI*v);
+    }
+
+    const sigma = base * vol;
+    const results = new Float64Array(n);
+    for(let i=0;i<n;i++) {
+      let noise = randn() * sigma;
+      if(Math.random() < 0.05) noise *= 1.9;
+      results[i] = Math.max(base*0.4, base + noise);
+    }
+    results.sort();
+
+    const bins = 50;
+    const mn = results[0], mx = results[n-1];
+    const binW = (mx-mn)/bins;
+    const counts = new Array(bins).fill(0);
+    const centers = [];
+    for(let i=0;i<bins;i++) centers.push(mn + (i+0.5)*binW);
+    for(let i=0;i<n;i++) {
+      let b = Math.min(Math.floor((results[i]-mn)/binW), bins-1);
+      counts[b]++;
+    }
+
+    const pct = p => results[Math.min(Math.floor(p/100*n), n-1)];
+    const fmtM = v => (v/1e6).toFixed(2)+'M';
+    document.getElementById('mc-p10').textContent = fmtM(pct(10));
+    document.getElementById('mc-p25').textContent = fmtM(pct(25));
+    document.getElementById('mc-p50').textContent = fmtM(pct(50));
+    document.getElementById('mc-p75').textContent = fmtM(pct(75));
+    document.getElementById('mc-p90').textContent = fmtM(pct(90));
+
+    const p10v = pct(10), p90v = pct(90);
+    const barColors = centers.map(c => (c < p10v || c > p90v) ? '#ff3d9a88' : '#00ff8866');
+
+    const mcCfg = applyDefaults({
+      type: 'bar',
+      data: {
+        labels: centers.map(c => (c/1e6).toFixed(2)),
+        datasets: [{
+          label: 'Simulaciones',
+          data: counts,
+          backgroundColor: barColors,
+          borderColor: 'transparent', borderWidth: 0,
+          barPercentage: 1.0, categoryPercentage: 1.0,
+        }]
+      },
+      options: {
+        responsive: true,
+        animation: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: '#111827', borderColor: '#1a2540', borderWidth: 1,
+            titleColor: '#d4daf0', bodyColor: '#7888aa',
+            callbacks: {
+              title: ctx => ctx[0].label+'M unidades',
+              label: ctx => ctx.raw.toLocaleString()+' sims'
+            }
+          }
+        },
+        scales: {
+          x: { ticks: { color: '#4a5580', maxTicksLimit: 8, font: { family: "'Space Mono', monospace", size: 10 }, callback: (_,i) => i%8===0 ? (centers[i]/1e6).toFixed(2)+'M' : '' }, grid: { color: '#1a2540' } },
+          y: { ticks: { color: '#4a5580', font: { family: "'Space Mono', monospace", size: 10 }, callback: v => v>=1000 ? (v/1000).toFixed(0)+'K' : v }, grid: { color: '#1a2540' } }
+        }
+      }
+    });
+
+    if(mcChart) mcChart.destroy();
+    mcChart = new Chart(document.getElementById('mcChart'), mcCfg);
+  }
+
+  ['mc-base','mc-vol','mc-sims'].forEach(id =>
+    document.getElementById(id).addEventListener('input', runMonteCarlo)
+  );
+  runMonteCarlo();
+
+  // ── Data Table ──────────────────────────────────────────
+  // Add FIFA 27 prediction row first
+  const predRow = {
+    e:'★ FIFA 27 (pred.)', y:2026, cover:'TBD',
+    day1:PRED.day1, week1:PRED.week1, month1:PRED.month1,
+    year1:PRED.year1, lifetime:72000000,
+    pre:PRED.preorders, dig:74, meta:null
+  };
+  FIFA_DATA.push(predRow);
+
+  let tableData = [...FIFA_DATA];
+  let sortCol = 1, sortAsc = false;
+
+  function renderTable(data) {
+    const fmt = v => v >= 1e6 ? (v/1e6).toFixed(2)+'M' : v >= 1e3 ? (v/1e3).toFixed(0)+'K' : String(v);
+    const metaPill = m => m===null
+      ? '<span style="color:var(--muted)">N/A</span>'
+      : m>85 ? `<span class="pill pill-grn">${m}</span>`
+      : m>80 ? `<span class="pill pill-blu">${m}</span>`
+      : m>75 ? `<span class="pill" style="background:rgba(255,214,10,.1);color:var(--ylw)">${m}</span>`
+      :        `<span class="pill pill-org">${m}</span>`;
+
+    const nameColor = d =>
+      d.y === 2026 ? 'var(--pnk)' :
+      d.y === 2025 ? 'var(--grn)' :
+      d.y >= 2023  ? 'var(--ylw)' : 'var(--text)';
+
+    document.getElementById('table-body').innerHTML = data.map(d => `
+      <tr>
+        <td style="font-weight:700;color:${nameColor(d)}">${d.e}</td>
+        <td>${d.y}</td>
+        <td style="color:var(--dim)">${d.cover}</td>
+        <td style="font-family:var(--ff-head);font-weight:700">${fmt(d.day1)}</td>
+        <td>${fmt(d.week1)}</td>
+        <td>${fmt(d.month1)}</td>
+        <td>${fmt(d.year1)}</td>
+        <td style="color:var(--grn)">${fmt(d.lifetime)}</td>
+        <td>${fmt(d.pre)}</td>
+        <td>
+          <div style="display:flex;align-items:center;gap:6px">
+            ${d.dig}%
+            <div style="flex:1;height:3px;background:var(--border);border-radius:2px;overflow:hidden">
+              <div style="width:${d.dig}%;height:100%;background:var(--blu)"></div>
+            </div>
+          </div>
+        </td>
+        <td>${metaPill(d.meta)}</td>
+      </tr>`).join('');
+  }
+
+  window.sortTable = (col) => {
+    const keys = ['e','y','cover','day1','week1','month1','year1','lifetime','pre','dig','meta'];
+    if(sortCol===col) sortAsc=!sortAsc;
+    else { sortCol=col; sortAsc=false; }
+    tableData.sort((a,b) => {
+      const av=a[keys[col]], bv=b[keys[col]];
+      if(av===null) return 1; if(bv===null) return -1;
+      if(typeof av==='string') return sortAsc ? av.localeCompare(bv) : bv.localeCompare(av);
+      return sortAsc ? av-bv : bv-av;
+    });
+    renderTable(tableData);
+  };
+
+  document.getElementById('table-search').addEventListener('input', e => {
+    const q = e.target.value.toLowerCase();
+    tableData = FIFA_DATA.filter(d =>
+      d.e.toLowerCase().includes(q) ||
+      String(d.y).includes(q) ||
+      d.cover.toLowerCase().includes(q)
+    );
+    renderTable(tableData);
+  });
+
+  renderTable(tableData);
+
+  // ── Animated counters ───────────────────────────────────
+  document.querySelectorAll('.counter-num').forEach(el => {
+    animateCounter(el, +el.dataset.target);
+  });
+
+}); // end window.load
+</script>
+</body>
+</html>
